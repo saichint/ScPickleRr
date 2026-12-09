@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pickleball Round Robin Scheduler</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --primary: #1b6b4a;
+      --primary-hover: #145238;
+      --accent: #e8f5ee;
+      --text: #1f2933;
+      --muted: #616e7c;
+      --border: #d9e2ec;
+      --highlight: #fff8d6;
+      --highlight-border: #f0b429;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 16px;
+    }
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      margin: 8px 0 20px;
+      font-size: 1.6rem;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    textarea, input[type="text"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      margin-bottom: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    button {
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 12px 18px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button:disabled { background: #cbd2d9; cursor: not-allowed; }
+    button.secondary {
+      background: #fff;
+      color: var(--primary);
+      border: 1px solid var(--primary);
+    }
+    button.secondary:hover { background: var(--accent); }
+    .hidden { display: none; }
+
+    /* Viewer */
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .nav-bar button { width: auto; min-width: 100px; padding: 10px 14px; }
+    .game-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    .court-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 10px;
+      background: #fafcfb;
+    }
+    .court-card.highlighted {
+      background: var(--highlight);
+      border-color: var(--highlight-border);
+    }
+    .court-label {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 6px;
+    }
+    .matchup {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .vs {
+      color: var(--muted);
+      font-weight: 400;
+      margin: 0 6px;
+    }
+    .byes-box {
+      background: #f0f4f8;
+      border-radius: 8px;
+      padding: 12px;
+      margin-top: 12px;
+      font-size: 0.95rem;
+    }
+    .byes-box.highlighted {
+      background: var(--highlight);
+      border: 1px solid var(--highlight-border);
+    }
+    .share-section {
+      text-align: center;
+    }
+    #qrcode {
+      display: flex;
+      justify-content: center;
+      margin: 16px auto;
+      padding: 12px;
+      background: #fff;
+      border-radius: 8px;
+      width: fit-content;
+    }
+    .btn-group {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .status-msg {
+      font-size: 0.85rem;
+      color: var(--primary);
+      margin-top: 8px;
+      min-height: 20px;
+    }
+    .error-msg {
+      color: #c53030;
+      font-size: 0.9rem;
+      margin-bottom: 12px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Pickleball Round Robin</h1>
+
+    <!-- SETUP FORM -->
+    <div id="setup-view" class="card">
+      <div id="form-error" class="error-msg hidden"></div>
+
+      <label for="players-input">Player Names (comma or new line separated)</label>
+      <textarea id="players-input" placeholder="sai c, ron t, ron s, eric y, bruce t, mark f, Mark w, mark wa, Jack o, Jack s"></textarea>
+
+      <div class="row">
+        <div>
+          <label for="courts-input">Court Numbers (comma separated)</label>
+          <input type="text" id="courts-input" value="21, 24" placeholder="e.g. 21, 24" />
+        </div>
+        <div>
+          <label for="games-input">Number of Games</label>
+          <input type="number" id="games-input" value="6" min="1" max="50" />
+        </div>
+      </div>
+
+      <button id="generate-btn">Generate Schedule</button>
+    </div>
+
+    <!-- SCHEDULE VIEWER -->
+    <div id="viewer-view" class="hidden">
+      <div class="card">
+        <label for="player-filter">Highlight My Games (Optional)</label>
+        <select id="player-filter">
+          <option value="">-- Show All Players --</option>
+        </select>
+
+        <div class="nav-bar">
+          <button id="prev-btn" class="secondary">&larr; Prev</button>
+          <div class="game-title" id="game-title">Game 1 of 6</div>
+          <button id="next-btn" class="secondary">Next &rarr;</button>
+        </div>
+
+        <div id="matches-container"></div>
+        <div id="byes-container" class="byes-box hidden"></div>
+      </div>
+
+      <div class="card share-section">
+        <label>Share With Players</label>
+        <div id="qrcode"></div>
+        <div class="btn-group">
+          <button id="copy-link-btn">Copy Share Link</button>
+          <button id="new-schedule-btn" class="secondary">New Schedule</button>
+        </div>
+        <div id="copy-status" class="status-msg"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Deterministic Seeded PRNG (Mulberry32) ---
+    function createRNG(seed) {
+      let a = seed >>> 0;
+      return function() {
+        let t = a += 0x6D2B79F5;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function shuffleArray(arr, rng) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    // --- URL-Safe Base64 Encoding/Decoding ---
+    function encodePayload(obj) {
+      const json = JSON.stringify(obj);
+      const b64 = btoa(unescape(encodeURIComponent(json)));
+      return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodePayload(str) {
+      let b64 = str.replace(/-/g, '+').replace(/_/g, '/');
+      while (b64.length % 4) b64 += '=';
+      const json = decodeURIComponent(escape(atob(b64)));
+      return JSON.parse(json);
+    }
+
+    // --- Pair Key Helper ---
+    function pairKey(a, b) {
+      return a < b ? `${a}||${b}` : `${b}||${a}`;
+    }
+
+    // --- Single Candidate Schedule Generator ---
+    function buildSingleSchedule(players, courts, numGames, rng) {
+      const sitOutCounts = {};
+      const partnerCounts = {};
+      const opponentCounts = {};
+      players.forEach(p => sitOutCounts[p] = 0);
+
+      const maxActive = Math.min(players.length, courts.length * 4);
+      const playableCount = Math.floor(maxActive / 4) * 4;
+      const byeCount = players.length - playableCount;
+      const courtsUsed = playableCount / 4;
+
+      const schedule = [];
+      let totalPenalty = 0;
+      const ROUND_CANDIDATES = 80;
+
+      for (let g = 0; g < numGames; g++) {
+        let pool = shuffleArray(players, rng);
+        pool.sort((a, b) => sitOutCounts[a] - sitOutCounts[b]);
+
+        const byes = pool.slice(0, byeCount);
+        byes.forEach(p => sitOutCounts[p]++);
+
+        const byeDetails = byes.map(p => ({
+          name: p,
+          sitOutsSoFar: sitOutCounts[p]
+        }));
+
+        const eligibleActive = pool.slice(byeCount);
+
+        let bestMatches = null;
+        let bestRoundPenalty = Infinity;
+
+        for (let attempt = 0; attempt < ROUND_CANDIDATES; attempt++) {
+          const candidateActive = shuffleArray(eligibleActive, rng);
+          const candidateCourts = shuffleArray(courts, rng);
+          const matches = [];
+          let penalty = 0;
+
+          for (let c = 0; c < courtsUsed; c++) {
+            const base = c * 4;
+            const t1 = [candidateActive[base], candidateActive[base + 1]];
+            const t2 = [candidateActive[base + 2], candidateActive[base + 3]];
+
+            // Steep penalty when two players have already partnered
+            const p1Key = pairKey(t1[0], t1[1]);
+            const p2Key = pairKey(t2[0], t2[1]);
+            const p1Prior = partnerCounts[p1Key] || 0;
+            const p2Prior = partnerCounts[p2Key] || 0;
+            penalty += (p1Prior * p1Prior + p2Prior * p2Prior) * 100000;
+
+            // Light penalty for repeat opponents
+            for (const a of t1) {
+              for (const b of t2) {
+                const oKey = pairKey(a, b);
+                const oPrior = opponentCounts[oKey] || 0;
+                penalty += oPrior * oPrior;
+              }
+            }
+
+            matches.push({
+              court: candidateCourts[c],
+              team1: t1,
+              team2: t2
+            });
+          }
+
+          if (penalty < bestRoundPenalty) {
+            bestRoundPenalty = penalty;
+            bestMatches = matches;
+          }
+        }
+
+        totalPenalty += bestRoundPenalty;
+
+        bestMatches.forEach(m => {
+          const p1Key = pairKey(m.team1[0], m.team1[1]);
+          const p2Key = pairKey(m.team2[0], m.team2[1]);
+          partnerCounts[p1Key] = (partnerCounts[p1Key] || 0) + 1;
+          partnerCounts[p2Key] = (partnerCounts[p2Key] || 0) + 1;
+
+          for (const a of m.team1) {
+            for (const b of m.team2) {
+              const oKey = pairKey(a, b);
+              opponentCounts[oKey] = (opponentCounts[oKey] || 0) + 1;
+            }
+          }
+        });
+
+        bestMatches.sort((a, b) => String(a.court).localeCompare(String(b.court), undefined, { numeric: true }));
+
+        schedule.push({
+          gameNumber: g + 1,
+          matches: bestMatches,
+          byes,
+          byeDetails
+        });
+      }
+
+      return { schedule, totalPenalty };
+    }
+
+    // --- Pick Best Schedule Across Multiple Seeded Trials ---
+    function generateSchedule(players, courts, numGames, seed) {
+      const rng = createRNG(seed);
+      const SCHEDULE_TRIALS = 30;
+
+      let bestSchedule = null;
+      let bestTotalPenalty = Infinity;
+
+      for (let t = 0; t < SCHEDULE_TRIALS; t++) {
+        const trialSeed = Math.floor(rng() * 0xFFFFFFFF);
+        const trialRng = createRNG(trialSeed);
+        const { schedule, totalPenalty } = buildSingleSchedule(players, courts, numGames, trialRng);
+
+        if (totalPenalty < bestTotalPenalty) {
+          bestTotalPenalty = totalPenalty;
+          bestSchedule = schedule;
+        }
+      }
+
+      return bestSchedule;
+    }
+
+    // --- App State & DOM ---
+    let currentSchedule = [];
+    let currentGameIndex = 0;
+    let currentPlayers = [];
+
+    const setupView = document.getElementById('setup-view');
+    const viewerView = document.getElementById('viewer-view');
+    const formError = document.getElementById('form-error');
+    const playerFilter = document.getElementById('player-filter');
+    const gameTitle = document.getElementById('game-title');
+    const matchesContainer = document.getElementById('matches-container');
+    const byesContainer = document.getElementById('byes-container');
+    const prevBtn = document.getElementById('prev-btn');
+    const nextBtn = document.getElementById('next-btn');
+    const copyStatus = document.getElementById('copy-status');
+
+    function renderGame() {
+      const game = currentSchedule[currentGameIndex];
+      const selectedPlayer = playerFilter.value;
+
+      gameTitle.textContent = `Game ${game.gameNumber} of ${currentSchedule.length}`;
+      prevBtn.disabled = currentGameIndex === 0;
+      nextBtn.disabled = currentGameIndex === currentSchedule.length - 1;
+
+      matchesContainer.innerHTML = '';
+      game.matches.forEach(m => {
+        const allFour = [...m.team1, ...m.team2];
+        const isHighlighted = selectedPlayer && allFour.includes(selectedPlayer);
+
+        const div = document.createElement('div');
+        div.className = `court-card${isHighlighted ? ' highlighted' : ''}`;
+        div.innerHTML = `
+          <div class="court-label">Court ${m.court}</div>
+          <div class="matchup">
+            ${m.team1[0]} &amp; ${m.team1[1]}
+            <span class="vs">vs</span>
+            ${m.team2[0]} &amp; ${m.team2[1]}
+          </div>
+        `;
+        matchesContainer.appendChild(div);
+      });
+
+      if (game.byes.length > 0) {
+        const isByeHighlighted = selectedPlayer && game.byes.includes(selectedPlayer);
+        const formattedByes = game.byeDetails
+          .map(b => `${b.name} (${b.sitOutsSoFar} sit-out${b.sitOutsSoFar === 1 ? '' : 's'})`)
+          .join(', ');
+        byesContainer.className = `byes-box${isByeHighlighted ? ' highlighted' : ''}`;
+        byesContainer.innerHTML = `<strong>Byes:</strong> ${formattedByes}`;
+        byesContainer.classList.remove('hidden');
+      } else {
+        byesContainer.classList.add('hidden');
+      }
+    }
+
+    function openViewer(players, courts, games, seed) {
+      currentPlayers = players;
+      currentSchedule = generateSchedule(players, courts, games, seed);
+      currentGameIndex = 0;
+
+      playerFilter.innerHTML = '<option value="">-- Show All Players --</option>';
+      [...players].sort((a, b) => a.localeCompare(b)).forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.textContent = p;
+        playerFilter.appendChild(opt);
+      });
+
+      const payload = encodePayload({ p: players, c: courts, g: games, s: seed });
+      const shareUrl = `${window.location.origin}${window.location.pathname}#d=${payload}`;
+      window.history.replaceState(null, '', `#d=${payload}`);
+
+      const qrEl = document.getElementById('qrcode');
+      qrEl.innerHTML = '';
+      new QRCode(qrEl, {
+        text: shareUrl,
+        width: 220,
+        height: 220,
+        correctLevel: QRCode.CorrectLevel.M
+      });
+
+      setupView.classList.add('hidden');
+      viewerView.classList.remove('hidden');
+      renderGame();
+    }
+
+    // --- Event Listeners ---
+    document.getElementById('generate-btn').addEventListener('click', () => {
+      formError.classList.add('hidden');
+
+      const rawPlayers = document.getElementById('players-input').value;
+      const players = rawPlayers.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      const courts = document.getElementById('courts-input').value.split(',').map(s => s.trim()).filter(Boolean);
+      const games = parseInt(document.getElementById('games-input').value, 10);
+
+      if (players.length < 4) {
+        formError.textContent = 'Please enter at least 4 players.';
+        formError.classList.remove('hidden');
+        return;
+      }
+      if (courts.length < 1) {
+        formError.textContent = 'Please enter at least 1 court number.';
+        formError.classList.remove('hidden');
+        return;
+      }
+      if (isNaN(games) || games < 1) {
+        formError.textContent = 'Please enter a valid number of games.';
+        formError.classList.remove('hidden');
+        return;
+      }
+
+      const seed = Math.floor(Math.random() * 900000) + 100000;
+      openViewer(players, courts, games, seed);
+    });
+
+    prevBtn.addEventListener('click', () => {
+      if (currentGameIndex > 0) {
+        currentGameIndex--;
+        renderGame();
+      }
+    });
+
+    nextBtn.addEventListener('click', () => {
+      if (currentGameIndex < currentSchedule.length - 1) {
+        currentGameIndex++;
+        renderGame();
+      }
+    });
+
+    playerFilter.addEventListener('change', renderGame);
+
+    document.getElementById('copy-link-btn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(window.location.href);
+        copyStatus.textContent = 'Link copied to clipboard!';
+        setTimeout(() => copyStatus.textContent = '', 3000);
+      } catch {
+        copyStatus.textContent = 'Copy failed — please copy the URL from your browser bar.';
+      }
+    });
+
+    document.getElementById('new-schedule-btn').addEventListener('click', () => {
+      window.history.replaceState(null, '', window.location.pathname);
+      viewerView.classList.add('hidden');
+      setupView.classList.remove('hidden');
+    });
+
+    // --- Load from URL Hash on Page Load ---
+    window.addEventListener('DOMContentLoaded', () => {
+      const hash = window.location.hash;
+      if (hash.startsWith('#d=')) {
+        try {
+          const data = decodePayload(hash.slice(3));
+          if (data.p && data.c && data.g && data.s) {
+            openViewer(data.p, data.c, data.g, data.s);
+          }
+        } catch (e) {
+          console.error('Invalid schedule link', e);
+        }
+      }
+    });
+  </script>
+</body>
+</html>
